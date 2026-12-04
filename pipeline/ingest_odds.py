@@ -1,62 +1,77 @@
+"""Fetch BetMGM spreads from The Odds API and append them to the odds table."""
+import argparse
 import os
-import requests
-import psycopg2
+from datetime import datetime, timezone
+
 from dotenv import load_dotenv
 
-load_dotenv()
+from pipeline import db, odds_api
 
-conn = psycopg2.connect(os.getenv("DATABASE_URL"))
-cursor = conn.cursor()
+MATCH_SQL = """
+SELECT DISTINCT s.schedule_id
+  , 'betmgm' AS bookmaker
+  , CASE WHEN (t.odds_api_name = o.home_team) = (t.team_id = s.home_team_id)
+         THEN o.home_spread
+         ELSE -o.home_spread
+    END AS home_spread
+  , ?::TIMESTAMPTZ AS fetched_at
+FROM stage_odds AS o
+JOIN teams AS t
+  ON t.odds_api_name IN (o.home_team, o.away_team)
+JOIN schedule AS s
+  ON t.team_id IN (s.home_team_id, s.away_team_id)
+ AND ABS(EPOCH(s.kickoff_at) - EPOCH(o.commence_time)) < 6 * 3600
+"""
 
-api_key = os.getenv("ODDS_API_KEY")
+PREVIEW_SQL = """
+SELECT m.schedule_id
+  , th.team_name AS espn_home
+  , ta.team_name AS espn_away
+  , m.home_spread
+  , m.fetched_at
+FROM matched AS m
+JOIN schedule AS s ON s.schedule_id = m.schedule_id
+JOIN teams AS th ON th.team_id = s.home_team_id
+JOIN teams AS ta ON ta.team_id = s.away_team_id
+ORDER BY m.schedule_id
+"""
 
-url = "https://api.the-odds-api.com/v4/sports/baseball_mlb/odds"
 
-params = {
-    "apiKey": api_key,
-    "regions": "us",
-    "markets": "spreads",
-    "oddsFormat": "american"
-}
+def main():
+    parser = argparse.ArgumentParser(description="Append BetMGM spreads to odds.")
+    parser.add_argument("--target", choices=["dev", "prod"], default="dev")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
 
-response = requests.get(url, params=params)
-data = response.json()
+    load_dotenv()
+    payload = odds_api.fetch_spreads(os.environ["ODDS_API_KEY"])
+    rows = odds_api.parse_spreads(payload)
+    fetched_at = datetime.now(timezone.utc)
+    print(f"Parsed {len(rows)} games")
 
-for game in data:
-    home_team = game["home_team"]
-    away_team = game["away_team"]
-    commence_time = game["commence_time"]
+    con = db.connect(args.target)
+    con.execute("""
+        CREATE TEMP TABLE stage_odds (
+            odds_event_id VARCHAR
+          , commence_time TIMESTAMPTZ
+          , home_team     VARCHAR
+          , away_team     VARCHAR
+          , home_spread   DECIMAL(4,1)
+        )
+    """)
+    con.executemany(
+        "INSERT INTO stage_odds VALUES (?, ?, ?, ?, ?)",
+        [(r["odds_event_id"], r["commence_time"], r["home_team"], r["away_team"], r["home_spread"]) for r in rows],
+    )
+    con.execute(f"CREATE TEMP TABLE matched AS {MATCH_SQL}", [fetched_at])
+    print(con.sql(PREVIEW_SQL))
 
-    print(f"\n{away_team} at {home_team}")
+    if args.dry_run:
+        print("Dry run: nothing written.")
+        return
+    con.execute("INSERT INTO odds SELECT * FROM matched ON CONFLICT DO NOTHING")
+    print(f"Inserted {con.sql('SELECT COUNT(*) FROM matched').fetchone()[0]} odds rows")
 
-    # look up home team in our database
-    cursor.execute("""
-                    SELECT team_id
-                    FROM teams
-                    WHERE odds_api_name = %s
-                   """, (home_team,))
-    home_result = cursor.fetchone()
 
-    cursor.execute("""
-                   SELECT team_id
-                   FROM teams
-                   WHERE odds_api_name = %s
-                   """, (away_team,))
-    away_result = cursor.fetchone()
-
-    if home_result is None and away_result is None:
-        print(" Skipping - one or both teams not in the watchlist")
-        continue
-
-    spread = None
-    betmgm_found = False
-
-    for bookmaker in game["bookmaker"]:
-        if bookmaker["title"] == "BetMGM":
-            betmgm_found = True
-            outcomes = bookmaker["markets"][0]["outcomes"]
-            for outcome in outcomes:
-                if outcome["point"] < 0:
-                    spread = outcome["point"]
-    if not betmgm_found:
-        print( "No BetMGM line available - will score straight up")
+if __name__ == "__main__":
+    main()
