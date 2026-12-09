@@ -3,13 +3,11 @@
 Run: python -m pytest tests   (or: python -m unittest discover tests)
 """
 import json
-import sys
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipeline"))
-import espn  # noqa: E402
+from pipeline import espn
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

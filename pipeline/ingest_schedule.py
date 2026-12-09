@@ -1,10 +1,10 @@
 """Ingest ESPN schedules (FBS, FCS, DIII) into the schedule table.
 
-Usage:
-  python pipeline/ingest_schedule.py                 # current + next league week, pickem_dev
-  python pipeline/ingest_schedule.py --week 14       # one specific league week (backfill)
-  python pipeline/ingest_schedule.py --dry-run       # fetch and parse only, no database writes
-  python pipeline/ingest_schedule.py --target prod   # write to pickem_prod
+Usage (run from the project root):
+  python -m pipeline.ingest_schedule                 # current + next league week, pickem_dev
+  python -m pipeline.ingest_schedule --week 14       # one specific league week (backfill)
+  python -m pipeline.ingest_schedule --dry-run       # fetch and parse only, no database writes
+  python -m pipeline.ingest_schedule --target prod   # write to pickem_prod
 
 Idempotent: teams upsert by espn_team_id (DO NOTHING), games upsert by espn_event_id
 (only kickoff_at is updated, because DuckDB can't update FK/indexed columns on referenced rows).
@@ -13,8 +13,7 @@ import argparse
 import time
 from datetime import datetime, timezone
 
-import db
-import espn
+from pipeline import db, espn
 
 
 def fetch_week(week, conference_divisions, season_year):

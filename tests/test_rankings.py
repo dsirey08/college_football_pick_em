@@ -1,11 +1,9 @@
 """Offline tests for espn.parse_rankings against a saved ESPN rankings response."""
 import json
-import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipeline"))
-import espn  # noqa: E402
+from pipeline import espn
 
 FIXTURE = Path(__file__).parent / "fixtures" / "rankings_current.json"
 

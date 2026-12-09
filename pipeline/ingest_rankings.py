@@ -1,9 +1,9 @@
 """Ingest ESPN's latest polls (CFP, AP, Coaches, FCS Coaches) into the rankings table.
 
-Usage:
-  python pipeline/ingest_rankings.py              # latest polls -> pickem_dev
-  python pipeline/ingest_rankings.py --dry-run    # fetch and parse only
-  python pipeline/ingest_rankings.py --target prod
+Usage (run from the project root):
+  python -m pipeline.ingest_rankings              # latest polls -> pickem_dev
+  python -m pipeline.ingest_rankings --dry-run    # fetch and parse only
+  python -m pipeline.ingest_rankings --target prod
 
 Stores ALL ranked teams (top 25 plus "others receiving votes" as rank 26+), not just
 the watchlist: land raw, filter in dbt. The CFP-else-AP rule also lives in dbt.
@@ -13,8 +13,7 @@ Idempotent: upsert on (week_id, team_id, poll_type); a re-issued poll updates ra
 import argparse
 import time
 
-import db
-import espn
+from pipeline import db, espn
 
 
 def write(con, rows):
