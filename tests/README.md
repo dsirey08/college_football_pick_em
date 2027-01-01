@@ -2,10 +2,18 @@
 
 Every test appears twice: **Engineer** is the precise version, **Like I'm five** is the plain one.
 
-Run all 38 from the project root, with `venv` active:
+Run the 38 Python tests (sections 1-10) from the project root, with `venv` active:
 
 ```bash
 python -m unittest discover tests
+```
+
+The dbt tests (section 11) live in `dbt/models/*.yml` and run separately. From the project root:
+
+```bash
+set -a; source .env; set +a
+cd dbt
+dbt build --select grading
 ```
 
 ## Terms
@@ -14,6 +22,7 @@ python -m unittest discover tests
 - **Fixture:** saved input. Most of ours are real API responses in `tests/fixtures/`, so tests need no network, API key, or MotherDuck.
 - **Assertion:** the check itself. If it is false, the test fails.
 - **Regression:** something that used to work and now doesn't. Catching these is the main reason tests exist.
+- **Data test (dbt):** checks the real rows in a table or view, where a unit test checks the logic using made-up rows.
 - **Pure function:** output depends only on input, with no network or database. Easy to test.
 
 ## 1. League weeks (`test_espn.py`, `TestLeagueWeeks`, 7 tests)
@@ -230,8 +239,29 @@ These run the real SQL in a temporary in-memory DuckDB.
 
 **Like I'm five:** If it isn't one of our games, or the teams are on the wrong sides, don't write it down.
 
+## 11. Grading games (`dbt/models/grading.yml`, 1 unit test and 2 data tests)
+
+### `grading_covers_pushes_and_missing_lines` (unit test)
+**Engineer:** Eight mock games run through the `grading` model, and it must return exactly seven, leaving out the one in progress:
+
+1. Georgia -8.0 wins 34-17 and covers.
+2. Indiana -14.0 wins 31-21, but UCLA covers. Winning and covering are separate facts.
+3. A 7-point favorite wins by exactly 7. That is a push, so `covering_team_id` is `NULL`.
+4. No line, so the game is straight up and the winner is also the covering team.
+5. A game in progress is left out.
+6. A tie with no line is a push, and `winning_team_id` is `NULL` too.
+7. A canceled game is kept, but its winner, cover, and push are all `NULL`, so nobody scores.
+8. A home underdog at +3.5 loses but still covers. This checks that a positive spread is added.
+
+**Like I'm five:** The big kid gives the little kid a head start. Winning the race isn't enough; the big kid has to win by more than the head start. If it's exactly even, nobody gets the prize.
+
+### `unique` and `not_null` on `game_id` (data tests)
+**Engineer:** Grain test. Each slate game appears at most once and always has an id, so a bad join can't count a point twice.
+
+**Like I'm five:** Every game gets one line on the score sheet, and every line has a name on it.
+
 ## Not tested yet
 
 - Live calls to ESPN, The Odds API, and MotherDuck.
 - The write steps in the `ingest_*.py` scripts, and the SQL files in `sql/`.
-- Grading, game selection, and the pick form, which aren't built yet.
+- Player scoring, game selection, and the pick form, which aren't built yet.

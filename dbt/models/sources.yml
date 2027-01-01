@@ -1,0 +1,10 @@
+version: 2
+
+# Raw tables the Python pipeline loads. dbt reads them and never writes to them.
+sources:
+  - name: raw
+    schema: main
+    tables:
+      - name: weekly_games
+      - name: schedule
+      - name: results
