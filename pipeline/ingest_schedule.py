@@ -1,10 +1,11 @@
 """Ingest ESPN schedules (FBS, FCS, DIII) into the schedule table.
 
-Usage:
-  python pipeline/ingest_schedule.py                 # current + next league week, pickem_dev
-  python pipeline/ingest_schedule.py --week 14       # one specific league week (backfill)
-  python pipeline/ingest_schedule.py --dry-run       # fetch and parse only, no database writes
-  python pipeline/ingest_schedule.py --target prod   # write to pickem_prod
+Usage (run from the project root):
+  python -m pipeline.ingest_schedule                 # current + next league week, pickem_dev
+  python -m pipeline.ingest_schedule --week 14       # one specific league week (backfill)
+  python -m pipeline.ingest_schedule --dry-run       # fetch and parse only, no database writes
+  python -m pipeline.ingest_schedule --target prod   # write to pickem_prod
+  python -m pipeline.ingest_schedule --week 16 --include-playoff   # dev only: add CFP semis + final
 
 Idempotent: teams upsert by espn_team_id (DO NOTHING), games upsert by espn_event_id
 (only kickoff_at is updated, because DuckDB can't update FK/indexed columns on referenced rows).
@@ -13,11 +14,10 @@ import argparse
 import time
 from datetime import datetime, timezone
 
-import db
-import espn
+from pipeline import db, espn
 
 
-def fetch_week(week, conference_divisions, season_year):
+def fetch_week(week, conference_divisions, season_year, include_playoff=False):
     """Fetch and parse one league week across all three ESPN groups. Dedupes by event id."""
     games, teams, skipped = {}, {}, []
     # Narrowest feed first: if a team's conference is unknown, the first feed it appears in
@@ -27,7 +27,7 @@ def fetch_week(week, conference_divisions, season_year):
         data = espn.get_json(f"{espn.SITE_BASE}/scoreboard", params)
         g, t, s = espn.parse_events(
             data, week["week"], conference_divisions, season_year,
-            feed_division=espn.GROUP_DIVISIONS[group_id])
+            feed_division=espn.GROUP_DIVISIONS[group_id], include_playoff=include_playoff)
         for game in g:
             games[game["espn_event_id"]] = game  # FBS-vs-FCS games appear in both feeds
         for espn_id, team in t.items():
@@ -69,7 +69,12 @@ def main():
     parser.add_argument("--week", type=int, help="league week 1-16 (default: current + next)")
     parser.add_argument("--target", default="dev", choices=["dev", "prod"])
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--include-playoff", action="store_true",
+                        help="testing only: also load the CFP semifinals and final (dev, week 16)")
     args = parser.parse_args()
+    # These games are not part of the league, so they must never reach the real database.
+    if args.include_playoff and (args.target != "dev" or args.week != 16):
+        parser.error("--include-playoff only works with --week 16 and --target dev")
 
     scoreboard = espn.get_json(f"{espn.SITE_BASE}/scoreboard")
     season_year = scoreboard["season"]["year"]
@@ -90,7 +95,7 @@ def main():
 
     all_games, all_teams, all_skipped = [], {}, []
     for week in selected:
-        g, t, s = fetch_week(week, conference_divisions, season_year)
+        g, t, s = fetch_week(week, conference_divisions, season_year, args.include_playoff)
         all_games += g
         all_teams.update(t)
         all_skipped += s

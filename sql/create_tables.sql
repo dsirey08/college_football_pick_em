@@ -48,6 +48,15 @@ CREATE TABLE IF NOT EXISTS schedule (
     CHECK (home_team_id <> away_team_id)
 );
 
+-- Append-only spread snapshots; one row per game, per book, per pull.
+CREATE TABLE IF NOT EXISTS odds (
+    schedule_id INTEGER NOT NULL REFERENCES schedule (schedule_id),
+    bookmaker   VARCHAR NOT NULL,
+    home_spread DECIMAL(4,1),
+    fetched_at  TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (schedule_id, bookmaker, fetched_at)
+);
+
 CREATE TABLE IF NOT EXISTS weekly_games (
     game_id          INTEGER PRIMARY KEY DEFAULT nextval('seq_weekly_games'),
     week_id          INTEGER NOT NULL REFERENCES weeks (week_id),

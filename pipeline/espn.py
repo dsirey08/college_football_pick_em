@@ -125,13 +125,22 @@ def is_placeholder(team):
     return str(team.get("id", "")).startswith("-") or not team.get("id")
 
 
-def parse_events(scoreboard, league_week, conference_divisions, season_year=None, feed_division=None):
+def is_late_playoff(competition):
+    """True for CFP semifinals and the title game, identified by ESPN's event headline."""
+    headlines = [note.get("headline", "") for note in competition.get("notes", [])]
+    return any(h.startswith(("College Football Playoff Semifinal", "College Football Playoff National Championship"))
+               for h in headlines)
+
+
+def parse_events(scoreboard, league_week, conference_divisions, season_year=None, feed_division=None,
+                 include_playoff=False):
     """Turn a scoreboard response into (games, teams, skipped).
 
     games: dicts with espn_event_id, week_id, home/away espn ids, kickoff_at (None if time TBD)
     teams: dict espn_team_id -> {team_name, division}
     skipped: list of (espn_event_id, reason)
-    For league week 16, only games on Dec 31 / Jan 1 Pacific are kept.
+    For league week 16, only games on Dec 31 / Jan 1 Pacific are kept, unless include_playoff
+    is set (testing only), which also keeps the CFP semifinals and title game.
     Division comes from the team's conference; if that's unknown (e.g. some DIII playoff
     games), fall back to feed_division, the division of the ESPN group feed being parsed.
     """
@@ -146,7 +155,8 @@ def parse_events(scoreboard, league_week, conference_divisions, season_year=None
             skipped.append((event["id"], "placeholder team (TBD)"))
             continue
         kickoff = parse_espn_time(event["date"])
-        if league_week == LEAGUE_BOWL_WEEK and not in_league_bowl_window(kickoff, season_year):
+        test_game = include_playoff and is_late_playoff(comp)
+        if league_week == LEAGUE_BOWL_WEEK and not in_league_bowl_window(kickoff, season_year) and not test_game:
             skipped.append((event["id"], "postseason game outside Dec 31/Jan 1"))
             continue
         for team in sides.values():

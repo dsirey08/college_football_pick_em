@@ -3,13 +3,11 @@
 Run: python -m pytest tests   (or: python -m unittest discover tests)
 """
 import json
-import sys
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipeline"))
-import espn  # noqa: E402
+from pipeline import espn
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -105,6 +103,15 @@ class TestParseEvents(unittest.TestCase):
         self.assertIn("MISS VS UGA", kept)
         self.assertEqual(len(games), 8)
         self.assertTrue(all(r == "postseason game outside Dec 31/Jan 1" for _, r in skipped))
+
+    def test_include_playoff_adds_only_semis_and_final(self):
+        data = load("bowls_2025.json")
+        names = {e["id"]: e["shortName"] for e in data["events"]}
+        default, _, _ = espn.parse_events(data, 16, CONFS, season_year=2025)
+        extended, _, _ = espn.parse_events(data, 16, CONFS, season_year=2025, include_playoff=True)
+        added = {g["espn_event_id"] for g in extended} - {g["espn_event_id"] for g in default}
+        self.assertEqual({names[i] for i in added}, {"MIA VS MISS", "ORE VS IU", "MIA @ IU"})
+        self.assertEqual(len(extended), 11)
 
     def test_tbd_kickoff_time_stored_as_none(self):
         data = load("w14_fbs.json")

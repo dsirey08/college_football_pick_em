@@ -6,3 +6,4 @@ __pycache__/
 dbt/.user.yml
 dbt/target/
 dbt/logs/
+data/
