@@ -2,7 +2,7 @@
 
 Every test appears twice: **Engineer** is the precise version, **Like I'm five** is the plain one.
 
-Run all 30 from the project root, with `venv` active:
+Run all 38 from the project root, with `venv` active:
 
 ```bash
 python -m unittest discover tests
@@ -182,8 +182,56 @@ These run the real `MATCH_SQL` in a temporary in-memory DuckDB, so they check th
 
 **Like I'm five:** Practice games stay in the practice room. Try to carry them into the real game and the door won't open.
 
+## 8. Reading scores (`test_results.py`, `TestParseResults`, 5 tests)
+
+### `test_final_scores`
+**Engineer:** All 46 saved 2025 bowls parse as `final`, and one known game has the right scores on the right sides, as integers.
+
+**Like I'm five:** The games are over. Copy down the scores and check one we already know.
+
+### `test_scheduled_games_have_no_score`
+**Engineer:** ESPN reports "0" to "0" before kickoff. We store `None`, so an unplayed game can't be graded as a 0-0 tie.
+
+**Like I'm five:** A game that hasn't started has no score. That's different from zero to zero.
+
+### `test_in_progress_is_not_final`
+**Engineer:** A live game keeps its current score but is labeled `in_progress`, so grading can leave it out.
+
+**Like I'm five:** You can peek at the score, but nobody wins until the game ends.
+
+### `test_canceled_and_postponed_are_never_final`
+**Engineer:** Even if ESPN marks these games completed, their status stays `canceled` or `postponed` and the score is `None`.
+
+**Like I'm five:** If it rained and nobody played, nobody gets points.
+
+### `test_final_without_score_fails_loudly`
+**Engineer:** A final game missing a score raises `ValueError` instead of saving a blank result.
+
+**Like I'm five:** If someone says "the game's over" but can't tell you the score, stop and ask.
+
+## 9. Choosing weeks to score (`test_results.py`, `TestWeeksToScore`, 1 test)
+
+### `test_current_and_previous_week`
+**Engineer:** Just after the Monday rollover, `weeks_to_score()` returns weeks 13 and 14, so late Sunday finishes aren't missed.
+
+**Like I'm five:** Check last week's games one more time, in case one went past bedtime.
+
+## 10. Saving scores (`test_results.py`, `TestUpsert`, 2 tests)
+
+These run the real SQL in a temporary in-memory DuckDB.
+
+### `test_rerun_updates_the_same_row`
+**Engineer:** Idempotency test. A live score becomes a final one in the same row, and running it again changes nothing.
+
+**Like I'm five:** Erase the old score and write the new one. Don't start a second list.
+
+### `test_unknown_game_or_swapped_home_team_is_ignored`
+**Engineer:** Rows with an unknown event id, or a home team that disagrees with our schedule, don't match and aren't saved.
+
+**Like I'm five:** If it isn't one of our games, or the teams are on the wrong sides, don't write it down.
+
 ## Not tested yet
 
 - Live calls to ESPN, The Odds API, and MotherDuck.
 - The write steps in the `ingest_*.py` scripts, and the SQL files in `sql/`.
-- Results, grading, game selection, and the pick form, which aren't built yet.
+- Grading, game selection, and the pick form, which aren't built yet.

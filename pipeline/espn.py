@@ -90,6 +90,16 @@ def weeks_to_pull(moment, weeks, count=2):
     return upcoming[:count]
 
 
+def weeks_to_score(moment, weeks, count=2):
+    """The latest `count` league weeks that have started, most recent last.
+
+    Includes the previous week so a Sunday-night game that ends after the Monday rollover,
+    or a late score correction, still gets picked up.
+    """
+    started = [w for w in sorted(weeks, key=lambda w: w["week"]) if w["start"] <= moment]
+    return started[-count:]
+
+
 def in_league_bowl_window(kickoff_utc, season_year):
     """True if a game kicks off on Dec 31 or Jan 1, Pacific time."""
     local = kickoff_utc.astimezone(PACIFIC)
@@ -172,6 +182,51 @@ def parse_events(scoreboard, league_week, conference_divisions, season_year=None
             "kickoff_at": kickoff if comp.get("timeValid", True) else None,
         })
     return games, teams, skipped
+
+
+# ---------------------------------------------------------------- events -> results
+
+def parse_game_status(status_type):
+    """Map ESPN's status to ours: scheduled, in_progress, final, postponed, canceled, or other."""
+    name = status_type["name"]
+    # Check these by name first: ESPN can put a canceled game in the same "post" state as a final.
+    if name.startswith("STATUS_CANCEL"):
+        return "canceled"
+    if name == "STATUS_POSTPONED":
+        return "postponed"
+    if status_type["completed"]:
+        return "final"
+    return {"pre": "scheduled", "in": "in_progress"}.get(status_type["state"], "other")
+
+
+def parse_results(scoreboard):
+    """Turn a scoreboard response into one dict per game: event id, home team id, scores, status.
+
+    Scores are None unless the game is in progress or final, because ESPN reports "0" before
+    kickoff and a fake 0-0 could be graded. A final game without scores raises ValueError.
+    """
+    rows = []
+    for event in scoreboard.get("events", []):
+        comp = event["competitions"][0]
+        sides = {c["homeAway"]: c for c in comp["competitors"]}
+        if set(sides) != {"home", "away"} or any(is_placeholder(s["team"]) for s in sides.values()):
+            continue
+        status = parse_game_status((comp.get("status") or event["status"])["type"])
+        home_score = away_score = None
+        if status in ("in_progress", "final"):
+            scores = [sides["home"].get("score"), sides["away"].get("score")]
+            if all(s not in (None, "") for s in scores):
+                home_score, away_score = int(scores[0]), int(scores[1])
+            elif status == "final":
+                raise ValueError(f"Game {event['id']} is final but has no score")
+        rows.append({
+            "espn_event_id": event["id"],
+            "home_espn_id": sides["home"]["team"]["id"],
+            "home_score": home_score,
+            "away_score": away_score,
+            "game_status": status,
+        })
+    return rows
 
 
 # ---------------------------------------------------------------- rankings
