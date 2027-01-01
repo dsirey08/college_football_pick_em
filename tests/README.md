@@ -1,0 +1,189 @@
+# Test guide
+
+Every test appears twice: **Engineer** is the precise version, **Like I'm five** is the plain one.
+
+Run all 30 from the project root, with `venv` active:
+
+```bash
+python -m unittest discover tests
+```
+
+## Terms
+
+- **Unit test:** calls one piece of code with known input and checks the output.
+- **Fixture:** saved input. Most of ours are real API responses in `tests/fixtures/`, so tests need no network, API key, or MotherDuck.
+- **Assertion:** the check itself. If it is false, the test fails.
+- **Regression:** something that used to work and now doesn't. Catching these is the main reason tests exist.
+- **Pure function:** output depends only on input, with no network or database. Easy to test.
+
+## 1. League weeks (`test_espn.py`, `TestLeagueWeeks`, 7 tests)
+
+### `test_sixteen_weeks`
+**Engineer:** `league_weeks()` turns ESPN's calendar into exactly weeks 1-16, with no gaps or duplicates.
+
+**Like I'm five:** Count the weeks. There should be 16, and none should be missing.
+
+### `test_thanksgiving_is_week_13`
+**Engineer:** `league_week_for()` maps a known timestamp (Nov 26, 2026, 17:00 UTC) to week 13.
+
+**Like I'm five:** Point to Thanksgiving on the calendar. The code should say "week 13."
+
+### `test_monday_rollover_pacific`
+**Engineer:** Boundary test. Sunday 11:59 pm Pacific is still week 13; one minute later is week 14. Week ends are exclusive.
+
+**Like I'm five:** The new week starts exactly at midnight when Sunday becomes Monday. Not a minute early, not a minute late.
+
+### `test_bowl_gap_is_not_a_league_week`
+**Engineer:** A date between week 15 and Dec 31 returns `None` rather than the nearest week.
+
+**Like I'm five:** Our league takes a nap in the middle of December. Ask what week it is and the code says "none."
+
+### `test_week_16_window_is_pacific`
+**Engineer:** Week 16 covers Dec 31 and Jan 1 in Pacific time. Jan 1 at 11:30 pm PT is already Jan 2 in UTC but must still count; Jan 2 at 12:30 am PT must not.
+
+**Like I'm five:** Clocks differ around the world. We always use the California clock to decide if a game counts.
+
+### `test_weeks_to_pull`
+**Engineer:** `weeks_to_pull()` returns the current and next week (13 and 14), only week 16 during the bowl gap, and an empty list after the season.
+
+**Like I'm five:** Get this week's games and next week's too. When the season is over, get nothing.
+
+### `test_week_16_fetches_espn_bowls`
+**Engineer:** Week 16's request parameters use `seasontype=3`, ESPN's code for the postseason.
+
+**Like I'm five:** Bowl games are kept in a different drawer. Make sure we open that one.
+
+## 2. Reading ESPN games (`test_espn.py`, `TestParseEvents`, 8 tests)
+
+### `test_placeholder_tbd_teams_are_skipped`
+**Engineer:** ESPN gives undecided teams negative ids. Those 7 games are skipped, 3 real games are kept, and no fake team reaches `teams`.
+
+**Like I'm five:** Some games say "we don't know who's playing yet." Skip those until we do.
+
+### `test_game_fields`
+**Engineer:** One known game gets the right home id, away id, UTC kickoff, week, and team details. Catches swapped home and away teams.
+
+**Like I'm five:** Pick one game we know well and check that every detail was copied down right.
+
+### `test_unknown_conference_is_other`
+**Engineer:** With no conference mapping and no feed division, `division` becomes `'Other'` instead of raising an error.
+
+**Like I'm five:** If we don't know which group a team belongs to, put it in the "other" bin.
+
+### `test_unknown_conference_falls_back_to_feed_division`
+**Engineer:** If the conference is unknown but the feed is known, use the feed's division.
+
+**Like I'm five:** No name tag? If you came in on the Division III bus, we guess Division III.
+
+### `test_known_conference_beats_feed_division`
+**Engineer:** Precedence test: a mapped conference wins over the feed's division.
+
+**Like I'm five:** If you do have a name tag, we believe it over the bus.
+
+### `test_bowl_week_keeps_only_dec31_jan1_pacific`
+**Engineer:** Using real 2025 bowls, keeps exactly 8 games that kicked off Dec 31 or Jan 1 Pacific. A Dec 30, 6 pm PT game is excluded even though its UTC date is Dec 31.
+
+**Like I'm five:** Only New Year's Eve and New Year's Day games get in, by the California clock.
+
+### `test_include_playoff_adds_only_semis_and_final`
+**Engineer:** With `include_playoff=True`, the real 2025 bowls gain exactly three games: two semifinals and the title game. Other January bowls stay out.
+
+**Like I'm five:** A special key opens one extra box. Only three games are inside.
+
+### `test_tbd_kickoff_time_stored_as_none`
+**Engineer:** When ESPN sets `timeValid` to false, `kickoff_at` is stored as `None`, not ESPN's placeholder time.
+
+**Like I'm five:** If nobody knows the start time, leave it blank. Don't make one up.
+
+## 3. Reading ESPN conferences (`test_espn.py`, `TestConferenceRefs`, 1 test)
+
+### `test_parse_child_group_ids`
+**Engineer:** Extracts conference ids (`1`, `151`) from ESPN's reference URLs with a regular expression.
+
+**Like I'm five:** The number we want is hidden inside a long web address. Find it and pull it out.
+
+## 4. Reading rankings (`test_rankings.py`, `TestParseRankings`, 6 tests)
+
+### `test_four_polls_week_13`
+**Engineer:** The saved response yields all four polls (`cfp`, `ap`, `usa`, `fcs`), all assigned to week 13.
+
+**Like I'm five:** Four groups of people rank the teams. Make sure we heard from all four.
+
+### `test_cfp_top_25_only`
+**Engineer:** The CFP poll has exactly ranks 1-25, each once, with Georgia (id 61) at number 1.
+
+**Like I'm five:** There are 25 spots in line, one team each, and we know who is first.
+
+### `test_ap_others_get_rank_26_plus`
+**Engineer:** The AP poll's 12 "others receiving votes" are kept and ranked from 26 up.
+
+**Like I'm five:** Teams that just missed the list still get a place behind it.
+
+### `test_tied_points_share_rank`
+**Engineer:** Points of 10, 10, 4 become ranks 26, 26, 28. Same behavior as SQL `RANK()`, not `DENSE_RANK()`.
+
+**Like I'm five:** Two kids tie for first, so both are first. The next kid is third.
+
+### `test_team_division_from_parent_group`
+**Engineer:** Division comes from the team's parent group: Georgia is FBS, Dayton is FCS.
+
+**Like I'm five:** Check the family name to learn whether a team is in the big league or the smaller one.
+
+### `test_postseason_poll_skipped`
+**Engineer:** A postseason poll produces no rows and one skip reason, so it can't overwrite week 1.
+
+**Like I'm five:** The final list comes after our season. Don't mix it up with the first list.
+
+## 5. Reading the odds feed (`test_odds.py`, `ParseSpreads`, 3 tests)
+
+### `test_spread_is_from_home_teams_perspective`
+**Engineer:** `home_spread` carries the home team's sign: Georgia -8.0 (favored), Buffalo +7.5 (underdog).
+
+**Like I'm five:** The number always talks about the home team. Minus means they should win.
+
+### `test_no_line_is_none`
+**Engineer:** A game with no bookmaker data gets `None`, which the database stores as `NULL`. It must not become 0, which would mean "evenly matched."
+
+**Like I'm five:** "Nobody guessed" is different from "they guessed zero."
+
+### `test_error_payload_fails_loudly`
+**Engineer:** An API error arrives as a dict instead of a list. The parser raises `ValueError` rather than reporting zero games.
+
+**Like I'm five:** If the mail carrier brings a brick instead of a letter, yell. Don't say "no mail today."
+
+## 6. Matching odds to games (`test_odds.py`, `MatchToSchedule`, 4 tests)
+
+These run the real `MATCH_SQL` in a temporary in-memory DuckDB, so they check the SQL itself without touching MotherDuck.
+
+### `test_same_home_team_keeps_sign`
+**Engineer:** When both sources agree that Georgia is home, -18.0 stays -18.0.
+
+**Like I'm five:** Everyone agrees who is home, so leave the number alone.
+
+### `test_neutral_site_swap_flips_sign`
+**Engineer:** If the Odds API lists BYU as home at +18.0 but ESPN lists Georgia, the stored value is -18.0. A mistake here would silently grade picks backwards.
+
+**Like I'm five:** If two friends stand on opposite sides, one's left is the other's right. Flip it so they match.
+
+### `test_two_watchlist_teams_give_one_row`
+**Engineer:** When both teams are on the watchlist, the join matches twice. `DISTINCT` reduces that to one row, with the right sign either way round.
+
+**Like I'm five:** Two of our favorite teams play each other. That's still one game, so count it once.
+
+### `test_no_line_stays_null`
+**Engineer:** Flipping the sign of `NULL` still gives `NULL`, so a missing line survives the swap.
+
+**Like I'm five:** Turn an empty box around and it's still empty.
+
+## 7. Protecting the real league (`test_ingest_schedule.py`, `TestIncludePlayoffGuard`, 1 test)
+
+### `test_include_playoff_refuses_prod_and_other_weeks`
+**Engineer:** `--include-playoff` exits with an error unless it is used with week 16 and the dev database. Mocks (stand-ins for real functions) prove it stops before any network or database call.
+
+**Like I'm five:** Practice games stay in the practice room. Try to carry them into the real game and the door won't open.
+
+## Not tested yet
+
+- Live calls to ESPN, The Odds API, and MotherDuck.
+- The write steps in the `ingest_*.py` scripts, and the SQL files in `sql/`.
+- Results, grading, game selection, and the pick form, which aren't built yet.

@@ -1,4 +1,9 @@
-"""Fetch BetMGM spreads from The Odds API and append them to the odds table."""
+"""Fetch BetMGM spreads from The Odds API and append them to the odds table.
+
+Run only after the previous league week's last game has ended: the API returns every game
+in one response, including lines for games in progress. Planned pulls: Sunday and Monday at
+noon PT (Monday's is the frozen line); after Labor Day, Tuesday morning and Tuesday noon PT.
+"""
 import argparse
 import os
 from datetime import datetime, timezone
