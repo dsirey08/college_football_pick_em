@@ -1,0 +1,26 @@
+version: 2
+
+unit_tests:
+  - name: player_scores_uses_latest_on_time_pick
+    model: player_scores
+    given:
+      - input: source('raw','picks')
+        rows:
+          - {pick_id: 1, player_id: 1, game_id: 1, picked_team_id: 12, submitted_at: "2026-12-03 12:00:00-08"}
+          - {pick_id: 2, player_id: 1, game_id: 1, picked_team_id: 11, submitted_at: "2026-12-05 12:05:00-08"}
+          - {pick_id: 3, player_id: 2, game_id: 1, picked_team_id: 12, submitted_at: "2026-12-03 12:00:00-08"}
+          - {pick_id: 4, player_id: 2, game_id: 1, picked_team_id: 11, submitted_at: "2026-12-05 11:00:00-08"}
+          - {pick_id: 5, player_id: 3, game_id: 1, picked_team_id: 11, submitted_at: "2026-12-05 12:10:00-08"}
+      - input: source('raw', 'weekly_games')
+        rows:
+          - {game_id: 1, schedule_id: 101}
+      - input: source('raw', 'schedule')
+        rows:
+          - {schedule_id: 101, kickoff_at: "2026-12-05 12:00:00-08"}
+      - input: ref('grading')
+        rows:
+          - {game_id: 1, covering_team_id: 11}
+    expect:
+      rows:
+        - {player_id: 1, game_id: 1, picked_team_id: 12, points_earned: 0}
+        - {player_id: 2, game_id: 1, picked_team_id: 11, points_earned: 1}

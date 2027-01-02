@@ -8,3 +8,4 @@ sources:
       - name: weekly_games
       - name: schedule
       - name: results
+      - name: picks
