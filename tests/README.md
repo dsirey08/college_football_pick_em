@@ -2,7 +2,7 @@
 
 Every test appears twice: **Engineer** is the precise version, **Like I'm five** is the plain one.
 
-Run the 38 Python tests (sections 1-10) from the project root, with `venv` active:
+Run the 41 Python tests (sections 1-10) from the project root, with `venv` active:
 
 ```bash
 python -m unittest discover tests
@@ -184,12 +184,29 @@ These run the real `MATCH_SQL` in a temporary in-memory DuckDB, so they check th
 
 **Like I'm five:** Turn an empty box around and it's still empty.
 
-## 7. Protecting the real league (`test_ingest_schedule.py`, `TestIncludePlayoffGuard`, 1 test)
+## 7. Loading the schedule (`test_ingest_schedule.py`, 3 classes, 4 tests)
 
 ### `test_include_playoff_refuses_prod_and_other_weeks`
 **Engineer:** `--include-playoff` exits with an error unless it is used with week 16 and the dev database. Mocks (stand-ins for real functions) prove it stops before any network or database call.
 
 **Like I'm five:** Practice games stay in the practice room. Try to carry them into the real game and the door won't open.
+
+The next two run the real `write()` and `sql/create_tables.sql` in a temporary in-memory DuckDB.
+
+### `test_rerun_adds_new_game_when_old_one_is_referenced`
+**Engineer:** Regression test for the Jan 1 foreign key error. Once odds, results, and the slate all point at a game, rerunning the loader still works: the old game is untouched and a new one is added.
+
+**Like I'm five:** Other lists already mention this game. We can still add a new game without upsetting them.
+
+### `test_kickoff_change_on_referenced_game`
+**Engineer:** A new kickoff time is saved even when other tables reference the game. Late-pick checks depend on that time.
+
+**Like I'm five:** The game moved to a later time. Fix the clock, even if everyone already wrote the game down.
+
+### `test_rows_survive_and_kickoff_becomes_editable`
+**Engineer:** Migration test. Builds the old tables, confirms the kickoff update fails, runs `sql/migrate_drop_schedule_fks.sql`, then checks that every row survived, the update works, and new pick ids continue from the old ones.
+
+**Like I'm five:** Move the toys to a new box. Count them before and after, and make sure none got lost.
 
 ## 8. Reading scores (`test_results.py`, `TestParseResults`, 5 tests)
 
@@ -263,5 +280,5 @@ These run the real SQL in a temporary in-memory DuckDB.
 ## Not tested yet
 
 - Live calls to ESPN, The Odds API, and MotherDuck.
-- The write steps in the `ingest_*.py` scripts, and the SQL files in `sql/`.
+- The write steps in `ingest_rankings.py` and `ingest_odds.py`, and the seed files in `sql/`.
 - Player scoring, game selection, and the pick form, which aren't built yet.
