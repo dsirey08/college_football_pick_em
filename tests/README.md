@@ -8,12 +8,12 @@ Run the 41 Python tests (sections 1-10) from the project root, with `venv` activ
 python -m unittest discover tests
 ```
 
-The dbt tests (section 11) live in `dbt/models/*.yml` and run separately. From the project root:
+The dbt tests (sections 11-14) live in `dbt/models/*.yml` and `dbt/tests/*.sql`, and run separately. From the project root:
 
 ```bash
 set -a; source .env; set +a
 cd dbt
-dbt build --select grading
+dbt build
 ```
 
 ## Terms
@@ -23,6 +23,9 @@ dbt build --select grading
 - **Assertion:** the check itself. If it is false, the test fails.
 - **Regression:** something that used to work and now doesn't. Catching these is the main reason tests exist.
 - **Data test (dbt):** checks the real rows in a table or view, where a unit test checks the logic using made-up rows.
+- **Generic test (dbt):** a reusable data test you attach in YAML, such as `unique`, `not_null`, or `relationships`.
+- **Singular test (dbt):** a data test written as its own SQL file in `dbt/tests/`. Any row it returns is a failure.
+- **Grain:** what one row in a table represents.
 - **Pure function:** output depends only on input, with no network or database. Easy to test.
 
 ## 1. League weeks (`test_espn.py`, `TestLeagueWeeks`, 7 tests)
@@ -277,8 +280,39 @@ These run the real SQL in a temporary in-memory DuckDB.
 
 **Like I'm five:** Every game gets one line on the score sheet, and every line has a name on it.
 
+## 12. Labeling picks (`dbt/models/pick_history.yml`, 1 unit test and 2 data tests)
+
+### `pick_history_labels_counted_replaced_and_late` (unit test)
+**Engineer:** Five mock submissions from three players for one game. Player 1's on-time pick counts and a change after kickoff is `late`. Player 2's first pick is `replaced` by an on-time change. Player 3's only pick is `late`, so nothing counts for that player.
+
+**Like I'm five:** Your last answer before the whistle is the one we keep. Answers after the whistle go in the "too late" pile, but we still save them.
+
+### `unique` and `not_null` on `pick_id` (data tests)
+**Engineer:** Grain test: one row per submission. Catches a join that duplicates picks.
+
+**Like I'm five:** Every answer sheet is in the pile once. No photocopies.
+
+## 13. Scoring players (`dbt/models/player_scores.yml` and `dbt/tests/`, 1 unit test and 1 data test)
+
+### `player_scores_awards_points_for_counted_picks` (unit test)
+**Engineer:** A counted pick on the covering team earns 1 point and a counted pick on the other team earns 0. A push (`covering_team_id` is `NULL`) earns 0, not `NULL`. A late pick produces no row.
+
+**Like I'm five:** Right answer, one point. Wrong answer or a tie, zero. Too late, you aren't on the list.
+
+### `player_scores_one_row_per_player_game` (singular data test)
+**Engineer:** Grain test on two columns together. `player_id` repeats across games and `game_id` repeats across players, so only the pair must be unique. Returns any pair that appears more than once.
+
+**Like I'm five:** Each kid gets one score per game. Nobody gets scored twice for the same game.
+
+## 14. Links between raw tables (`dbt/models/sources.yml`, 3 data tests)
+
+### `relationships` on `schedule_id` in `weekly_games`, `results`, and `odds`
+**Engineer:** Every `schedule_id` must exist in `schedule`. These replace foreign keys, which stopped DuckDB from updating kickoff times. They catch a bad link when the tests run; they don't block it when it is written.
+
+**Like I'm five:** If a note says "see game 246," check that there really is a game 246.
+
 ## Not tested yet
 
 - Live calls to ESPN, The Odds API, and MotherDuck.
 - The write steps in `ingest_rankings.py` and `ingest_odds.py`, and the seed files in `sql/`.
-- Player scoring, game selection, and the pick form, which aren't built yet.
+- The leaderboard, game selection, and the pick form, which aren't built yet.

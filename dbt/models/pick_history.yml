@@ -1,5 +1,13 @@
 version: 2
 
+models:
+  - name: pick_history
+    columns:
+      - name: pick_id
+        data_tests:
+          - unique
+          - not_null
+
 unit_tests:
   - name: pick_history_labels_counted_replaced_and_late
     model: pick_history
