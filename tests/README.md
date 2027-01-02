@@ -8,7 +8,7 @@ Run the 41 Python tests (sections 1-10) from the project root, with `venv` activ
 python -m unittest discover tests
 ```
 
-The dbt tests (sections 11-14) live in `dbt/models/*.yml` and `dbt/tests/*.sql`, and run separately. From the project root:
+The dbt tests (sections 11-15) live in `dbt/models/*.yml` and `dbt/tests/*.sql`, and run separately. From the project root:
 
 ```bash
 set -a; source .env; set +a
@@ -304,7 +304,19 @@ These run the real SQL in a temporary in-memory DuckDB.
 
 **Like I'm five:** Each kid gets one score per game. Nobody gets scored twice for the same game.
 
-## 14. Links between raw tables (`dbt/models/sources.yml`, 3 data tests)
+## 14. Ranking players (`dbt/models/leaderboard.yml`, 1 unit test and 2 data tests)
+
+### `leaderboard_ranks_players_and_breaks_ties` (unit test)
+**Engineer:** Five mock players. Tiebreaker points stay out of `standings_points`, so Ann (2 standings, 0 tiebreaker) outranks Bob (1 and 1). Bob beats Cat on the tiebreaker. Cat and Dan are level on both, so they share rank 3. Eve has no picks but still appears with zeros, and ranks 5, because `RANK()` skips a number after a tie.
+
+**Like I'm five:** Line up by points. If two kids match, peek at their bonus stickers. If those match too, they share a spot. Kids who didn't play still get to stand in line.
+
+### `unique` and `not_null` on `player_id` (data tests)
+**Engineer:** Grain test: one row per player, so a bad join can't list someone twice.
+
+**Like I'm five:** Everyone is on the scoreboard once.
+
+## 15. Links between raw tables (`dbt/models/sources.yml`, 3 data tests)
 
 ### `relationships` on `schedule_id` in `weekly_games`, `results`, and `odds`
 **Engineer:** Every `schedule_id` must exist in `schedule`. These replace foreign keys, which stopped DuckDB from updating kickoff times. They catch a bad link when the tests run; they don't block it when it is written.
@@ -315,4 +327,4 @@ These run the real SQL in a temporary in-memory DuckDB.
 
 - Live calls to ESPN, The Odds API, and MotherDuck.
 - The write steps in `ingest_rankings.py` and `ingest_odds.py`, and the seed files in `sql/`.
-- The leaderboard, game selection, and the pick form, which aren't built yet.
+- Game selection and the pick form, which aren't built yet.

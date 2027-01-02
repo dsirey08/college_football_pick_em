@@ -31,3 +31,4 @@ sources:
                   arguments:
                     to: source('raw', 'schedule')
                     field: schedule_id
+      - name: players
