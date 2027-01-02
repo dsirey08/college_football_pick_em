@@ -7,3 +7,4 @@ dbt/.user.yml
 dbt/target/
 dbt/logs/
 data/
+logs/

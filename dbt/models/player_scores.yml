@@ -1,0 +1,21 @@
+version: 2
+
+unit_tests:
+  - name: player_scores_awards_points_for_counted_picks
+    model: player_scores
+    given:
+      - input: ref('pick_history')
+        rows:
+          - {player_id: 1, game_id: 1, picked_team_id: 11, pick_status: counted}
+          - {player_id: 2, game_id: 1, picked_team_id: 12, pick_status: counted}
+          - {player_id: 3, game_id: 1, picked_team_id: 11, pick_status: late}
+          - {player_id: 1, game_id: 2, picked_team_id: 21, pick_status: counted}
+      - input: ref('grading')
+        rows:
+          - {game_id: 1, covering_team_id: 11}
+          - {game_id: 2, covering_team_id: null}
+    expect:
+      rows:
+        - {player_id: 1, game_id: 1, points_earned: 1}
+        - {player_id: 2, game_id: 1, points_earned: 0}
+        - {player_id: 1, game_id: 2, points_earned: 0}

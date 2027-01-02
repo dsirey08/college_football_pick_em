@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS rankings (
     PRIMARY KEY (week_id, team_id, poll_type)
 );
 
+-- No table has a foreign key to schedule. DuckDB refuses to update a referenced row, and kickoff
+-- times change. The dbt relationships tests in dbt/models/sources.yml check those links instead.
 CREATE TABLE IF NOT EXISTS schedule (
     schedule_id   INTEGER PRIMARY KEY DEFAULT nextval('seq_schedule'),
     espn_event_id VARCHAR NOT NULL UNIQUE,
@@ -50,7 +52,7 @@ CREATE TABLE IF NOT EXISTS schedule (
 
 -- Append-only spread snapshots; one row per game, per book, per pull.
 CREATE TABLE IF NOT EXISTS odds (
-    schedule_id INTEGER NOT NULL REFERENCES schedule (schedule_id),
+    schedule_id INTEGER NOT NULL,
     bookmaker   VARCHAR NOT NULL,
     home_spread DECIMAL(4,1),
     fetched_at  TIMESTAMPTZ NOT NULL,
@@ -60,7 +62,7 @@ CREATE TABLE IF NOT EXISTS odds (
 CREATE TABLE IF NOT EXISTS weekly_games (
     game_id          INTEGER PRIMARY KEY DEFAULT nextval('seq_weekly_games'),
     week_id          INTEGER NOT NULL REFERENCES weeks (week_id),
-    schedule_id      INTEGER NOT NULL UNIQUE REFERENCES schedule (schedule_id),
+    schedule_id      INTEGER NOT NULL UNIQUE,
     slot_number      INTEGER NOT NULL CHECK (slot_number BETWEEN 1 AND 12),
     selection_reason VARCHAR,
     score_type       VARCHAR NOT NULL CHECK (score_type IN ('standings', 'tiebreaker')),
@@ -70,7 +72,7 @@ CREATE TABLE IF NOT EXISTS weekly_games (
 );
 
 CREATE TABLE IF NOT EXISTS results (
-    schedule_id INTEGER PRIMARY KEY REFERENCES schedule (schedule_id),
+    schedule_id INTEGER PRIMARY KEY,
     home_score  INTEGER,
     away_score  INTEGER,
     game_status VARCHAR NOT NULL DEFAULT 'scheduled'

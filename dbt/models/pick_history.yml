@@ -1,0 +1,37 @@
+version: 2
+
+models:
+  - name: pick_history
+    columns:
+      - name: pick_id
+        data_tests:
+          - unique
+          - not_null
+
+unit_tests:
+  - name: pick_history_labels_counted_replaced_and_late
+    model: pick_history
+    given:
+      - input: source('raw', 'picks')
+        rows:
+          - {pick_id: 1, player_id: 1, game_id: 1, picked_team_id: 12, submitted_at: "2026-12-03 12:00:00-08"}
+          - {pick_id: 2, player_id: 1, game_id: 1, picked_team_id: 11, submitted_at: "2026-12-05 12:05:00-08"}
+          - {pick_id: 3, player_id: 2, game_id: 1, picked_team_id: 12, submitted_at: "2026-12-03 12:00:00-08"}
+          - {pick_id: 4, player_id: 2, game_id: 1, picked_team_id: 11, submitted_at: "2026-12-05 11:00:00-08"}
+          - {pick_id: 5, player_id: 3, game_id: 1, picked_team_id: 11, submitted_at: "2026-12-05 12:10:00-08"}
+      - input: source('raw', 'weekly_games')
+        rows:
+          - {game_id: 1, schedule_id: 101}
+      - input: source('raw', 'schedule')
+        rows:
+          - {schedule_id: 101, kickoff_at: "2026-12-05 12:00:00-08"}
+      - input: ref('grading')
+        rows:
+          - {game_id: 1, covering_team_id: 11}
+    expect:
+      rows:
+        - {pick_id: 1, pick_status: counted}
+        - {pick_id: 2, pick_status: late}
+        - {pick_id: 3, pick_status: replaced}
+        - {pick_id: 4, pick_status: counted}
+        - {pick_id: 5, pick_status: late}

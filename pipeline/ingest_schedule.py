@@ -8,7 +8,8 @@ Usage (run from the project root):
   python -m pipeline.ingest_schedule --week 16 --include-playoff   # dev only: add CFP semis + final
 
 Idempotent: teams upsert by espn_team_id (DO NOTHING), games upsert by espn_event_id
-(only kickoff_at is updated, because DuckDB can't update FK/indexed columns on referenced rows).
+(only kickoff_at is updated). That update needs schedule to have no foreign keys pointing at it:
+see the note in sql/create_tables.sql.
 """
 import argparse
 import time

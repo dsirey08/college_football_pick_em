@@ -6,5 +6,28 @@ sources:
     schema: main
     tables:
       - name: weekly_games
+        columns:
+          - name: schedule_id
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: source('raw', 'schedule')
+                    field: schedule_id
       - name: schedule
       - name: results
+        columns:
+          - name: schedule_id
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: source('raw', 'schedule')
+                    field: schedule_id
+      - name: picks
+      - name: odds
+        columns:
+          - name: schedule_id
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: source('raw', 'schedule')
+                    field: schedule_id
