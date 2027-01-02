@@ -1,0 +1,37 @@
+version: 2
+
+models:
+  - name: leaderboard
+    columns:
+      - name: player_id
+        data_tests:
+          - unique
+          - not_null
+
+unit_tests:
+  - name: leaderboard_ranks_players_and_breaks_ties
+    model: leaderboard
+    given:
+      - input: source('raw', 'players')
+        rows:
+          - {player_id: 1, player_name: Ann}
+          - {player_id: 2, player_name: Bob}
+          - {player_id: 3, player_name: Cat}
+          - {player_id: 4, player_name: Dan}
+          - {player_id: 5, player_name: Eve}
+      - input: ref('player_scores')
+        rows:
+          - {player_id: 1, game_id: 1, score_type: standings, points_earned: 1}
+          - {player_id: 1, game_id: 2, score_type: standings, points_earned: 1}
+          - {player_id: 2, game_id: 1, score_type: standings, points_earned: 1}
+          - {player_id: 2, game_id: 12, score_type: tiebreaker, points_earned: 1}
+          - {player_id: 3, game_id: 1, score_type: standings, points_earned: 1}
+          - {player_id: 3, game_id: 12, score_type: tiebreaker, points_earned: 0}
+          - {player_id: 4, game_id: 2, score_type: standings, points_earned: 1}
+    expect:
+      rows:
+        - {player_id: 1, standings_points: 2, tiebreaker_points: 0, standings_rank: 1}
+        - {player_id: 2, standings_points: 1, tiebreaker_points: 1, standings_rank: 2}
+        - {player_id: 3, standings_points: 1, tiebreaker_points: 0, standings_rank: 3}
+        - {player_id: 4, standings_points: 1, tiebreaker_points: 0, standings_rank: 3}
+        - {player_id: 5, standings_points: 0, tiebreaker_points: 0, standings_rank: 5}
